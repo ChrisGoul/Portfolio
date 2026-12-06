@@ -4,7 +4,8 @@ order: 3
 lede: >-
   I built a symbolic search that learns equations from simulated motion and
   tests them by rolling new systems forward. It recovered the pendulum law
-  and reproduced Mercury-like relativistic precession.
+  and recovered the terms of a first-order relativistic orbital equation from
+  timestamped positions and velocities.
 description: >-
   Recovering equations for pendulums and orbits from data with symbolic
   regression, then testing where the same search breaks.
@@ -24,36 +25,31 @@ The fitted radial acceleration was `a_r = −0.0002959234222 / r²` in AU/day²,
 <figcaption>Each panel plays one local orbit at the same screen pace. Cyan shows JPL Horizons and orange shows the learned rollout.</figcaption>
 </figure>
 
-## Relativistic corrections from raw states
+## Relativistic equations from trajectories
 
-An early experiment gave the learner candidate correction terms. In the stricter run, it received Cartesian position, velocity, central mass, and acceleration from 4,200 noise-free simulator states. It used addition, subtraction, multiplication, division, and square root. It built the dominant law, then generated correction candidates from products of the inputs and denominators built from expressions it had already found.
+I gave the learner timestamped positions and velocities from 130 noise-free simulated trajectories. Central mass was a recorded input. Each candidate equation was integrated across short windows and scored against the recorded change in state. The search received no acceleration labels, radius feature, or candidate force terms. It used addition, subtraction, multiplication, division, and square root.
 
 ### What the equations reveal
 
-The two acceleration components were fitted independently. Here are their terms, rearranged and rounded for readability. Mass M is in solar masses, distance is in AU, and time is in days.
+Both position equations simplified to `dx/dt = vₓ` and `dy/dt = vᵧ`, with fitted multipliers within 4 × 10⁻¹⁵ of one. The independently fitted velocity equations are shown below. I rearranged and rounded the expressions for readability. Mass M is in solar masses, distance is in AU, and time is in days.
 
 <pre><code>r = sqrt(x² + y²)
 
 aₓ = −2.959122083e−4 M x / r³
-     +1.168335814e−11 M² x / r⁴
-     +M / r³ (2.961188615e−8 x vₓ² − 9.870628718e−9 x vᵧ²
-               +3.948251487e−8 y vₓvᵧ)
+     +1.168335868e−11 M² x / r⁴
+     +M / r³ (2.961188707e−8 x vₓ² − 9.870627791e−9 x vᵧ²
+               +3.948251528e−8 y vₓvᵧ)
 
 aᵧ = −2.959122083e−4 M y / r³
-     +1.168335816e−11 M² y / r⁴
-     +M / r³ (2.961188615e−8 y vᵧ² − 9.870628720e−9 y vₓ²
-               +3.948251487e−8 x vₓvᵧ)</code></pre>
+     +1.168335853e−11 M² y / r⁴
+     +M / r³ (2.961188688e−8 y vᵧ² − 9.870628270e−9 y vₓ²
+               +3.948251346e−8 x vₓvᵧ)</code></pre>
 
 The equations show three features of first-order relativistic orbital dynamics. Acceleration depends on **velocity direction** as well as speed. The velocity terms scale with **M**, while the added position-only term scales with **M²**. And the velocity coefficients independently converge to the ratio **3 : −1 : 4** in both axes. That pattern combines into a speed-squared radial term and a term proportional to the velocity vector times the radial dot product.
 
-The ratio of the fitted Newtonian coefficient to the magnitude of the negative velocity coefficient implies **299,792.458 km/s** when interpreted as c². The learner was given no value for c. That identification comes from recognizing the structure of the fitted equation and comparing it with the first post-Newtonian model that generated the data. [Reference equation](https://book.orbit-r.com/16-limits-and-extensions.html)
+I checked the symbolic terms against the first post-Newtonian test-particle equation. **All five terms per axis matched after algebraic simplification.** The largest relative coefficient error was **9.4 × 10⁻⁸**. The fitted ratios also imply a speed of light of about **299,792.5 km/s** when interpreted through that reference equation. The code supplied no value for c to the learner. [Reference equation](https://book.orbit-r.com/16-limits-and-extensions.html)
 
-The discovered law reproduced **42.97961596 arcseconds per century** of perihelion advance on a separate Mercury-like rollout. The simulator gave **42.97961605**. The training system was an isolated Sun–planet simulation.
-
-<figure class="full">
-<img src="{{ '/assets/symbolic-physics/precession.png' | relative_url }}" alt="A century of simulated and learned perihelion advance, with their small difference plotted below" loading="lazy">
-<figcaption>The two curves nearly overlap. The lower panel shows their difference in arcseconds.</figcaption>
-</figure>
+This search looks for a dominant fraction and then adds corrections built from products of raw inputs and powers of blocks it discovers. That structure is a search assumption. With one-day observation windows, it found extra terms, so the exact structural match applies to the dense, noise-free run.
 
 ## Where the same search breaks
 
